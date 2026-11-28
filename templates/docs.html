@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 5 – Documentation</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .docs-main {
+      max-width: 860px;
+      margin: 2rem auto;
+      padding: 1.5rem 2rem;
+      line-height: 1.6;
+    }
+    .docs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .docs-section {
+      margin-bottom: 1.8rem;
+    }
+    .docs-section h2 {
+      margin-bottom: 0.6rem;
+    }
+    .docs-section pre {
+      overflow-x: auto;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      background: rgba(128, 128, 128, 0.14);
+      font-size: 0.9rem;
+    }
+    .docs-section code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .back-link {
+      text-decoration: none;
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid currentColor;
+      font-size: 0.9rem;
+      color: inherit;
+    }
+  </style>
+</head>
+<body>
+  <main class="docs-main">
+    <header class="docs-header">
+      <div>
+        <h1>Week 5 – CI/CD Pipeline &amp; Self-Hosted LLM Chat</h1>
+        <p>cPouta Server A (<code>195.148.21.184</code>) &middot; Model: <code>{{ model }}</code></p>
+      </div>
+      <a class="back-link" href="{{ url_for('index') }}">&larr; Back to Chat</a>
+    </header>
+
+    <section class="docs-section">
+      <h2>1. Overview and Server Choice</h2>
+      <p>
+        This project deploys a Flask + Gunicorn LLM chat application at <code>/viikko5/</code> on
+        cPouta <strong>Server A</strong> (<code>195.148.21.184</code>), backed by a local Ollama
+        model (<code>qwen2.5:0.5b</code>) and MariaDB. Server A was chosen because Server B acts as
+        a read-only MariaDB replica from Week 4, whereas the chat application needs write access to
+        persist conversation history.
+      </p>
+      <p>
+        Source code, tests, server configs, and workflow files are available in the public GitHub
+        repository:
+        <a href="https://github.com/Johnicode/linux_administration_week5" target="_blank" rel="noopener">
+          github.com/Johnicode/linux_administration_week5
+        </a>.
+      </p>
+    </section>
+
+    <section class="docs-section">
+      <h2>2. Architecture</h2>
+      <pre>Browser -&gt; HTTP :80 -&gt; Nginx (/etc/nginx/snippets/chatapp.conf)
+                         ├── /viikko5/static/ -&gt; /opt/chatapp/app/static/
+                         └── /viikko5/ -&gt; unix:/run/chatapp/gunicorn.sock
+                               -&gt; Gunicorn (gthread, 2 workers x 8 threads) + Flask
+                                    ├── HTTP 127.0.0.1:11434 -&gt; Ollama (qwen2.5:0.5b)
+                                    └── TCP  127.0.0.1:3306  -&gt; MariaDB (chatapp.messages)</pre>
+      <p>
+        Nginx forwards <code>X-Forwarded-Prefix: /viikko5</code> and disables proxy buffering so
+        NDJSON tokens stream smoothly to the browser. Existing sites (<code>/viikko2/</code> and
+        <code>/viikko3/</code>) remain untouched and continue returning <code>HTTP/1.1 200 OK</code>.
+      </p>
+    </section>
+
+    <section class="docs-section">
+      <h2>3. Security and Service Isolation</h2>
+      <ul>
+        <li><strong>Dedicated service account:</strong> <code>chatapp.service</code> runs as unprivileged system user <code>chatapp</code> with <code>NoNewPrivileges=true</code>, <code>PrivateTmp=true</code>, <code>ProtectSystem=full</code>, and <code>ProtectHome=true</code>.</li>
+        <li><strong>Secret management:</strong> Database credentials live in <code>/etc/chatapp/chatapp.env</code> (<code>root:chatapp</code>, mode <code>640</code>) outside Git. Deployment credentials are stored in GitHub Actions Secrets using a dedicated ed25519 deploy key.</li>
+        <li><strong>Network exposure:</strong> Ollama listens exclusively on <code>127.0.0.1:11434</code>. The MariaDB <code>chatapp</code> user is restricted to <code>localhost</code> (port 3306 stays bound for Week 4 replication behind the cPouta security group).</li>
+      </ul>
+    </section>
+
+    <section class="docs-section">
+      <h2>4. Automated CI/CD Pipeline</h2>
+      <p>
+        GitHub Actions (<code>.github/workflows/ci-cd.yml</code>) runs two sequential jobs:
+      </p>
+      <ol>
+        <li><strong>Lint and tests:</strong> Executes <code>ruff check .</code>, <code>pytest</code> (mocking Ollama and using in-memory DB fallback), and <code>bash -n scripts/*.sh</code> on every push and pull request.</li>
+        <li><strong>Deploy to cPouta:</strong> Runs only on <code>main</code> when tests pass. Syncs files via <code>rsync</code> to <code>/opt/chatapp/app/</code>, executes <code>scripts/deploy.sh &lt;git-sha&gt;</code> (updates Python venv, applies idempotent <code>schema.sql</code>, validates Nginx config, restarts <code>chatapp.service</code>, verifies <code>/health</code> over the Unix socket), and runs a public smoke test against <code>/viikko5/health</code>.</li>
+      </ol>
+      <p>
+        During initial deployment, <code>sudo</code> with <code>use_pty</code> introduced CR/LF line
+        endings into the socket health check output; this was resolved by stripping
+        <code>\r\n</code> before comparing the deployed Git SHA in <code>scripts/deploy.sh</code>.
+      </p>
+    </section>
+
+    <section class="docs-section">
+      <h2>5. Verification Results</h2>
+      <ul>
+        <li>
+          <strong>Chat, streaming &amp; MariaDB persistence:</strong> Verified multi-turn context in
+          both the browser and MariaDB (<code>messages</code> table stored <code>"my name is johannes"</code>,
+          <code>"whats my name?"</code>, and reply <code>"Your name is Johannes."</code>). Reloading
+          the page preserves history via <code>sessionStorage</code>, while a new incognito session
+          starts clean.
+        </li>
+        <li>
+          <strong>CI failure gate:</strong> Pushed commit <code>25ee0ca9f33b0046ec417a428ff695a1e54063a6</code>
+          containing an intentional failing test (<code>assert 1 == 2</code>). GitHub Actions failed
+          in <em>Lint and tests</em>, skipped <em>Deploy to cPouta</em>, and <code>/viikko5/health</code>
+          remained on the previous working commit <code>691b9e256a835960f47984670922134be169200c</code>.
+        </li>
+        <li>
+          <strong>Recovery deploy:</strong> Reverted the broken test (commit
+          <code>3ebbc7ddaa2ab3d93ec375b3dbf01889f1943524</code>); the pipeline passed and deployed
+          automatically.
+        </li>
+        <li>
+          <strong>Reboot persistence:</strong> After <code>sudo reboot</code> on Server A,
+          <code>systemctl is-active nginx mariadb ollama chatapp</code> returned <code>active</code>
+          for all four services and <code>/viikko5/health</code> returned the expected revision.
+        </li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

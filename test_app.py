@@ -154,3 +154,9 @@ def test_history_endpoint(client):
     resp = client.get("/api/history/test-session-4")
     assert resp.status_code == 200
     assert resp.get_json() == [{"role": "user", "content": "Hi"}]
+
+
+def test_docs_page(client):
+    resp = client.get("/docs")
+    assert resp.status_code == 200
+    assert b"Week 5" in resp.data

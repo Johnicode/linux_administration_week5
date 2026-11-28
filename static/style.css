@@ -110,3 +110,18 @@ button:disabled {
   background: #e5e7eb;
   color: #111827;
 }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.docs-link {
+  text-decoration: none;
+  padding: 0.45rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  font-size: 0.9rem;
+  color: inherit;
+}
