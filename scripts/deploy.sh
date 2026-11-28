@@ -53,7 +53,8 @@ sudo systemctl restart chatapp
 
 echo "==> Verifying running version via Unix socket ($REVISION)"
 for _ in $(seq 1 20); do
-    if sudo curl -fsS --unix-socket "$SOCKET" http://localhost/health 2>/dev/null \vert{} grep -qx "$REVISION"; then
+    BODY="$(sudo curl -fsS --unix-socket "$SOCKET" http://localhost/health 2>/dev/null | tr -d '\r\n' || true)"
+    if [ "$BODY" = "$REVISION" ]; then
         echo "OK: version $REVISION is running."
         exit 0
     fi
