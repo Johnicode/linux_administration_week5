@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Week 5 – LLM Chat</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-base="{{ request.script_root }}">
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>LLM Chat (Week 5)</h1>
+        <p class="subtitle">Local model: <code>{{ model }}</code></p>
+      </div>
+      <div class="header-actions">
+        <button id="new-chat-btn" type="button">New chat</button>
+      </div>
+    </header>
+
+    <section id="messages" class="messages" aria-live="polite"></section>
+
+    <form id="chat-form" class="chat-form">
+      <input
+        id="message-input"
+        type="text"
+        placeholder="Type a message..."
+        maxlength="2000"
+        autocomplete="off"
+        required
+      >
+      <button id="send-btn" type="submit">Send</button>
+    </form>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
