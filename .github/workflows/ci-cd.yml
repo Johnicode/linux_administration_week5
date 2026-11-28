@@ -75,7 +75,7 @@ jobs:
 
       - name: Public smoke test
         run: |
-          curl -fsS --retry 5 --retry-delay 3 "http://$HOST/viikko5/health" \vert{} grep -qx "${{ github.sha }}"
+          curl -fsS --retry 5 --retry-delay 3 "http://$HOST/viikko5/health" | grep -qx "${{ github.sha }}"
           curl -fsS "http://$HOST/viikko5/" | grep -q 'id="chat-form"'
           curl -fsS -o /dev/null "http://$HOST/viikko5/static/app.js"
           echo "Application verified at http://$HOST/viikko5/"

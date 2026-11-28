@@ -65,7 +65,7 @@ ENV
     sudo chmod 640 "$ENV_FILE"
 else
     echo "    $ENV_FILE already exists – keeping existing password."
-    sudo sed -i "s|^OLLAMA_MODEL=.*|OLLAMA_MODEL=$MODEL\vert{}" "$ENV_FILE"
+    sudo sed -i "s|^OLLAMA_MODEL=.*|OLLAMA_MODEL=$MODEL|" "$ENV_FILE"
 fi
 
 echo "==> Installing and starting Ollama (127.0.0.1:11434)"
